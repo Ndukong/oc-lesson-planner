@@ -116,6 +116,36 @@ describe("parseMarkdown — math", () => {
       expect(blocks[0].children.some((n) => n.type === "math")).toBe(true);
     }
   });
+
+  it("parses single-line $$...$$ blocks without swallowing the next line", () => {
+    const blocks = parseMarkdown(
+      ["$$T = \\theta + 273$$", "$$\\theta = T - 273$$", "", "Convert between scales."].join("\n")
+    );
+    expect(blocks.map((b) => b.type)).toEqual(["mathblock", "mathblock", "paragraph"]);
+    expect(blocks[0]).toMatchObject({ type: "mathblock", tex: "T = \\theta + 273" });
+    expect(blocks[1]).toMatchObject({ type: "mathblock", tex: "\\theta = T - 273" });
+  });
+
+  it("keeps prose between display formulas instead of absorbing it", () => {
+    const blocks = parseMarkdown(
+      ["$$a = 1$$", "For a liquid:", "$$b = 2$$", "After text."].join("\n")
+    );
+    expect(blocks.map((b) => b.type)).toEqual([
+      "mathblock",
+      "paragraph",
+      "mathblock",
+      "paragraph"
+    ]);
+    if (blocks[1].type === "paragraph") {
+      expect(blocks[1].children[0]).toEqual({ type: "text", text: "For a liquid:" });
+    }
+  });
+
+  it("parses multi-line $$ blocks without skipping lines", () => {
+    const blocks = parseMarkdown(["$$", "a = 1", "b = 2", "$$"].join("\n"));
+    expect(blocks).toHaveLength(1);
+    expect(blocks[0]).toMatchObject({ type: "mathblock", tex: "a = 1\nb = 2" });
+  });
 });
 
 describe("mdToHtml — export fidelity", () => {

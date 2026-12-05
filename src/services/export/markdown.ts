@@ -359,21 +359,44 @@ export function parseMarkdown(md: string): BlockNode[] {
     }
 
     if (trimmed.startsWith("$$")) {
-      let buf = trimmed.slice(2);
+      const afterOpen = trimmed.slice(2);
+      const sameLineClose = afterOpen.indexOf("$$");
+
+      // Single-line display math: $$ ... $$. Models often emit this form, and
+      // it must close on its own line instead of swallowing the text below.
+      if (sameLineClose >= 0) {
+        blocks.push({
+          type: "mathblock",
+          tex: afterOpen.slice(0, sameLineClose).trim(),
+        });
+        const tail = afterOpen.slice(sameLineClose + 2).trim();
+        if (tail) {
+          blocks.push({ type: "paragraph", children: parseInline(tail) });
+        }
+        i++;
+        continue;
+      }
+
+      // Multi-line display math: the closing $$ may be on a later line.
+      let buf = afterOpen;
       let j = i + 1;
+      let tail = "";
       let closed = false;
-      while (j < lines.length && !closed) {
+      while (j < lines.length) {
         const idx = lines[j].indexOf("$$");
         if (idx >= 0) {
           buf += "\n" + lines[j].slice(0, idx);
+          tail = lines[j].slice(idx + 2).trim();
           closed = true;
-        } else {
-          buf += "\n" + lines[j];
-          j++;
+          break;
         }
-        if (!closed) j++;
+        buf += "\n" + lines[j];
+        j++;
       }
       blocks.push({ type: "mathblock", tex: buf.trim() });
+      if (tail) {
+        blocks.push({ type: "paragraph", children: parseInline(tail) });
+      }
       i = closed ? j + 1 : lines.length;
       continue;
     }

@@ -4,17 +4,23 @@ import "katex/dist/katex.min.css";
 import { parseMarkdown, type BlockNode, type InlineNode } from "../../services/export/markdown";
 
 function MathTex({ tex, display }: { tex: string; display: boolean }) {
-  let html = "";
+  let node: ReactNode;
   try {
-    html = katex.renderToString(tex, {
-      throwOnError: false,
-      displayMode: display
-    });
+    node = (
+      <span
+        dangerouslySetInnerHTML={{
+          __html: katex.renderToString(tex, {
+            throwOnError: true,
+            displayMode: display
+          })
+        }}
+      />
+    );
   } catch {
-    html = `<span>${tex}</span>`;
+    // Malformed TeX should degrade to readable source, never a red error block.
+    node = <code className="font-mono text-[0.9em]">{tex}</code>;
   }
-  const el = <span dangerouslySetInnerHTML={{ __html: html }} />;
-  return display ? <div className="my-2 overflow-x-auto">{el}</div> : <span className="mx-0.5">{el}</span>;
+  return display ? <div className="my-2 overflow-x-auto">{node}</div> : <span className="mx-0.5">{node}</span>;
 }
 
 function renderInline(nodes: InlineNode[], keyBase = 0): ReactNode[] {
