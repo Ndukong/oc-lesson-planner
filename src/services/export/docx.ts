@@ -11,7 +11,7 @@ import {
   Table,
   TextRun
 } from "docx";
-import { buildExportSections, type ExportMeta } from "@/services/export/templates";
+import { buildExportSections, type ExportMeta, type NotesExportMeta } from "@/services/export/templates";
 import type { LessonPlan } from "@/types";
 import { mdToDocxElements } from "@/services/export/markdown";
 import { downloadBlob, safeFilename } from "@/utils/format";
@@ -123,6 +123,69 @@ export async function exportLessonPlanDocx(
 
   const blob = await Packer.toBlob(doc);
   downloadBlob(blob, `${safeFilename(plan.topic)}-lesson-plan.docx`);
+}
+
+/**
+ * Export just the lesson notes as a standalone Word handout, without the rest
+ * of the lesson plan.
+ */
+export async function exportLessonNotesDocx(
+  notes: string,
+  meta: NotesExportMeta
+): Promise<void> {
+  const children: (Paragraph | Table)[] = [
+    new Paragraph({
+      alignment: AlignmentType.CENTER,
+      border: {
+        bottom: { style: BorderStyle.SINGLE, size: 6, color: "4F46E5" }
+      },
+      children: [
+        new TextRun({
+          text: meta.title,
+          bold: true,
+          size: 28,
+          color: "4F46E5"
+        })
+      ]
+    })
+  ];
+
+  if (meta.subtitle) {
+    children.push(
+      new Paragraph({
+        alignment: AlignmentType.CENTER,
+        spacing: { after: 240 },
+        children: [new TextRun({ text: meta.subtitle, size: 20, color: "6B7280" })]
+      })
+    );
+  } else {
+    children.push(new Paragraph({ spacing: { after: 120 } }));
+  }
+
+  children.push(...mdToDocxElements(notes));
+
+  const doc = new Document({
+    creator: "Lesson Planner",
+    title: `${meta.title} - Notes`,
+    numbering: { config: NUMBERING },
+    styles: {
+      default: {
+        document: {
+          run: { font: "Calibri", size: 22 }
+        }
+      }
+    },
+    sections: [
+      {
+        properties: { page: { margin: PAGE_MARGIN } },
+        footers: { default: pageFooter() },
+        children
+      }
+    ]
+  });
+
+  const blob = await Packer.toBlob(doc);
+  downloadBlob(blob, `${safeFilename(meta.title, "lesson")}-notes.docx`);
 }
 
 /**

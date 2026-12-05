@@ -532,6 +532,12 @@ export function LessonPlanEditor() {
           <LessonNotesField
             value={draft.lessonNotes}
             onChange={(lessonNotes) => patch({ lessonNotes })}
+            exportMeta={{
+              title: draft.topic.trim() || "Lesson Notes",
+              subtitle: [subject?.name, draft.classLevel, draft.chapter]
+                .filter(Boolean)
+                .join(" · ")
+            }}
           />
         </CardContent>
       </Card>

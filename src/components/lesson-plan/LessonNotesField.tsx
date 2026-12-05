@@ -1,17 +1,35 @@
 import { useRef, useState } from "react";
-import { Bold, Eye, Heading2, List, Pencil, Sigma, SquareDashed } from "lucide-react";
+import toast from "react-hot-toast";
+import {
+  Bold,
+  Eye,
+  FileDown,
+  FileText,
+  Heading2,
+  List,
+  Loader2,
+  Pencil,
+  Sigma,
+  SquareDashed
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/input";
 import { MarkdownPreview } from "@/components/lesson-plan/MarkdownPreview";
+import { exportLessonNotesPDF } from "@/services/export/pdf";
+import { exportLessonNotesDocx } from "@/services/export/docx";
+import type { NotesExportMeta } from "@/services/export/templates";
 
 export function LessonNotesField({
   value,
-  onChange
+  onChange,
+  exportMeta
 }: {
   value: string;
   onChange: (value: string) => void;
+  exportMeta?: NotesExportMeta;
 }) {
   const [preview, setPreview] = useState(false);
+  const [exporting, setExporting] = useState<"pdf" | "docx" | null>(null);
   const ref = useRef<HTMLTextAreaElement>(null);
 
   const insert = (before: string, after = "") => {
@@ -44,6 +62,20 @@ export function LessonNotesField({
     }
   ];
 
+  const handleExport = async (kind: "pdf" | "docx") => {
+    if (!exportMeta || !value.trim()) return;
+    setExporting(kind);
+    try {
+      if (kind === "pdf") await exportLessonNotesPDF(value, exportMeta);
+      else await exportLessonNotesDocx(value, exportMeta);
+      toast.success("Notes export ready");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Export failed");
+    } finally {
+      setExporting(null);
+    }
+  };
+
   return (
     <div className="space-y-2">
       <div className="flex flex-wrap items-center gap-1.5">
@@ -59,6 +91,40 @@ export function LessonNotesField({
           </button>
         ))}
         <div className="flex-1" />
+        {exportMeta && (
+          <>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => handleExport("pdf")}
+              disabled={!value.trim() || !!exporting}
+              title="Export just the notes as PDF"
+            >
+              {exporting === "pdf" ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <FileDown className="h-4 w-4" />
+              )}
+              PDF
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => handleExport("docx")}
+              disabled={!value.trim() || !!exporting}
+              title="Export just the notes as Word (.docx)"
+            >
+              {exporting === "docx" ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <FileText className="h-4 w-4" />
+              )}
+              Word
+            </Button>
+          </>
+        )}
         <Button
           type="button"
           variant={preview ? "secondary" : "outline"}

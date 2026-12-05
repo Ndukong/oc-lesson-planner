@@ -12,6 +12,14 @@ export interface ExportSection {
   lines: string[];
 }
 
+/** Metadata for a standalone lesson-notes handout (notes only, no full plan). */
+export interface NotesExportMeta {
+  /** Document title, usually the topic. */
+  title: string;
+  /** Optional context line, e.g. "Physics · Form 4 · Chapter 1". */
+  subtitle?: string;
+}
+
 export function buildExportSections(
   plan: LessonPlan,
   meta: ExportMeta

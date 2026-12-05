@@ -1,4 +1,8 @@
-import { buildExportSections, type ExportMeta } from "@/services/export/templates";
+import {
+  buildExportSections,
+  type ExportMeta,
+  type NotesExportMeta
+} from "@/services/export/templates";
 import type { LessonPlan } from "@/types";
 import { mdToHtml } from "@/services/export/markdown";
 
@@ -10,6 +14,7 @@ body { font-family: Calibri, 'Segoe UI', Arial, sans-serif; font-size: 10.5pt; c
 .plan { page-break-after: always; }
 .plan:last-child { page-break-after: auto; }
 .lp-title { text-align: center; font-size: 17pt; font-weight: 700; color: #4f46e5; border-bottom: 2px solid #4f46e5; padding-bottom: 4pt; margin: 0 0 8pt; }
+.notes-subtitle { text-align: center; font-size: 10pt; color: #475569; margin: 0 0 12pt; }
 .lp-meta { margin: 0; }
 .lp-meta p { margin: 0 0 3pt; font-size: 10pt; }
 .section { margin: 0 0 11pt; }
@@ -63,19 +68,19 @@ function renderLessonHtml(plan: LessonPlan, meta: ExportMeta): string {
 </section>`;
 }
 
-function buildPrintDocument(html: string): string {
+function buildPrintDocument(html: string, title = "Lesson Plan - Print"): string {
   return `<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8" />
-<title>Lesson Plan - Print</title>
+<title>${escapeHtml(title)}</title>
 <style>${PRINT_CSS}</style>
 </head>
 <body>${html}</body>
 </html>`;
 }
 
-function printHtml(html: string): void {
+function printHtml(html: string, title?: string): void {
   const iframe = document.createElement("iframe");
   iframe.setAttribute("aria-hidden", "true");
   iframe.style.position = "fixed";
@@ -93,7 +98,7 @@ function printHtml(html: string): void {
   }
   const doc = win.document;
   doc.open();
-  doc.write(buildPrintDocument(html));
+  doc.write(buildPrintDocument(html, title));
   doc.close();
   win.focus();
 
@@ -121,4 +126,23 @@ export async function exportLessonsBatchPDF(
 ): Promise<void> {
   if (!plans.length) return;
   printHtml(plans.map((plan) => renderLessonHtml(plan, meta)).join(""));
+}
+
+/**
+ * Print just the lesson notes as a standalone handout, without the rest of the
+ * lesson plan. Useful for sending learners notes to copy.
+ */
+export async function exportLessonNotesPDF(
+  notes: string,
+  meta: NotesExportMeta
+): Promise<void> {
+  const subtitleHtml = meta.subtitle
+    ? `<p class="notes-subtitle">${escapeHtml(meta.subtitle)}</p>`
+    : "";
+  const html = `<section class="plan notes">
+  <h1 class="lp-title">${escapeHtml(meta.title)}</h1>
+  ${subtitleHtml}
+  <div class="markdown">${mdToHtml(notes)}</div>
+</section>`;
+  printHtml(html, `${meta.title} - Notes`);
 }
