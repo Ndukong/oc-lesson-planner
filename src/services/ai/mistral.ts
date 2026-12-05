@@ -8,7 +8,8 @@ export async function generateWithMistral(
   systemPrompt: string,
   userPrompt: string,
   model = MISTRAL_DEFAULT_MODEL,
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  _jsonMode = true
 ): Promise<string> {
   const res = await fetch("https://api.mistral.ai/v1/chat/completions", {
     method: "POST",

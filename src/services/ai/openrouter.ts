@@ -9,7 +9,8 @@ export async function generateWithOpenRouter(
   systemPrompt: string,
   userPrompt: string,
   model = OPENROUTER_DEFAULT_MODEL,
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  _jsonMode = true
 ): Promise<string> {
   const res = await fetch("https://openrouter.ai/api/v1/chat/completions", {
     method: "POST",

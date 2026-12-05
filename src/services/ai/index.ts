@@ -34,7 +34,8 @@ interface ProviderConfig {
     systemPrompt: string,
     userPrompt: string,
     model?: string,
-    signal?: AbortSignal
+    signal?: AbortSignal,
+    jsonMode?: boolean
   ) => Promise<string>;
 }
 
@@ -116,7 +117,7 @@ export async function generateLessonContent(
 }
 
 /** Strip a single outer code fence (``` … ```) only when it wraps the whole response. */
-function cleanLessonNotes(text: string): string {
+function stripOuterFence(text: string): string {
   const out = (text ?? "").trim();
   const fence = /^```(?:json|markdown|md)?\s*([\s\S]*?)```\s*$/i;
   const match = out.match(fence);
@@ -124,9 +125,76 @@ function cleanLessonNotes(text: string): string {
 }
 
 /**
- * Generate ONLY the lesson notes as plain markdown. This path never goes
- * through JSON parsing, so a long, newline-heavy notes field cannot fail with
- * a "could not be parsed as JSON" error or get silently dropped.
+ * Find the most notes-like markdown string inside an arbitrary JSON value.
+ * Some providers (notably Gemini, whose JSON mime mode used to be applied to
+ * every request) wrap the notes in envelopes such as
+ * `{ subject, content: { lesson_notes: "## ..." } }`.
+ */
+function extractNotesFromJson(value: unknown): string | null {
+  const candidates: { path: string; text: string }[] = [];
+
+  const walk = (node: unknown, path: string): void => {
+    if (typeof node === "string") {
+      candidates.push({ path, text: node });
+      return;
+    }
+    if (Array.isArray(node)) {
+      node.forEach((item, i) => walk(item, `${path}[${i}]`));
+      return;
+    }
+    if (node && typeof node === "object") {
+      for (const [key, child] of Object.entries(node)) {
+        walk(child, path ? `${path}.${key}` : key);
+      }
+    }
+  };
+
+  walk(value, "");
+  if (candidates.length === 0) return null;
+
+  const score = ({ path, text }: { path: string; text: string }): number => {
+    let s = text.length;
+    if (/notes?/i.test(path)) s += 1000;
+    if (/^##\s|\n##\s|Summary:/.test(text)) s += 500;
+    return s;
+  };
+
+  candidates.sort((a, b) => score(b) - score(a));
+  return candidates[0].text.trim() || null;
+}
+
+/**
+ * Normalise a notes response into markdown. Handles a wrapping code fence and
+ * JSON envelopes (object or string) so raw JSON can never reach the editor.
+ */
+export function cleanLessonNotes(text: string): string {
+  let out = stripOuterFence(text);
+
+  if (out.startsWith("{") || out.startsWith("[")) {
+    try {
+      const notes = extractNotesFromJson(extractJson(out));
+      if (notes) out = notes;
+    } catch {
+      // not valid JSON after repair — keep the original text
+    }
+  } else if (out.startsWith('"') && out.endsWith('"')) {
+    // A JSON-encoded markdown string, e.g. "\"## Heading\\n...\""
+    try {
+      const parsed = JSON.parse(out);
+      if (typeof parsed === "string") out = parsed.trim();
+    } catch {
+      // leave as-is
+    }
+  }
+
+  return out;
+}
+
+/**
+ * Generate ONLY the lesson notes as plain markdown. The request is explicitly
+ * not JSON-mode, and any accidental JSON envelope is unwrapped defensively, so
+ * a long, newline-heavy notes field cannot fail JSON parsing or reach the
+ * editor as raw JSON.
  */
 export async function generateLessonNotes(
   settings: AISettings,
@@ -148,7 +216,8 @@ export async function generateLessonNotes(
     buildNotesSystemPrompt(),
     buildLessonNotesPrompt(context),
     settings.modelPreference || cfg.defaultModel,
-    signal
+    signal,
+    false
   );
 
   const notes = cleanLessonNotes(raw);

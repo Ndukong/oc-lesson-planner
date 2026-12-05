@@ -13,21 +13,30 @@ export async function generateWithGemini(
   systemPrompt: string,
   userPrompt: string,
   model = GEMINI_DEFAULT_MODEL,
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  jsonMode = true
 ): Promise<string> {
   const genAI = new GoogleGenerativeAI(apiKey);
   const geminiModel = genAI.getGenerativeModel({
     model,
     systemInstruction: systemPrompt
   });
+  // Gemini's responseMimeType applies to the whole request, so only force
+  // JSON when the caller actually wants a JSON object. Lesson notes request
+  // plain markdown and must not be constrained to JSON.
   const result = abortable(
     geminiModel.generateContent({
       contents: [{ role: "user", parts: [{ text: userPrompt }] }],
-      generationConfig: {
-        responseMimeType: "application/json",
-        temperature: 0.7,
-        maxOutputTokens: 8192
-      }
+      generationConfig: jsonMode
+        ? {
+            responseMimeType: "application/json",
+            temperature: 0.7,
+            maxOutputTokens: 8192
+          }
+        : {
+            temperature: 0.7,
+            maxOutputTokens: 8192
+          }
     }),
     signal
   );

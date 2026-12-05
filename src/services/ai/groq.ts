@@ -9,7 +9,8 @@ export async function generateWithGroq(
   systemPrompt: string,
   userPrompt: string,
   model = GROQ_DEFAULT_MODEL,
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  _jsonMode = true
 ): Promise<string> {
   const client = new Groq({ apiKey, dangerouslyAllowBrowser: true });
   const completion = abortable(
